@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>PSICO AWARDS 2026</title>
+  <meta name="description" content="Vota en PSICO AWARDS 2026, premios estudiantiles independientes.">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+  <header class="top">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="40" height="40"><span>PSICO <b>AWARDS</b></span></a>
+    <nav aria-label="Principal"><a href="#main">Votaciones</a><a href="#faq">Preguntas</a></nav>
+    <div id="account"></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero">
+      <p class="eyebrow">Premios estudiantiles independientes</p>
+      <h1>PSICO AWARDS <span>2026</span></h1>
+      <p>Elige un favorito en cada categoría, revisa tus elecciones y envía tu voto.</p>
+    </section>
+
+    <p id="notice" class="notice" role="status" hidden></p>
+    <p id="loading" class="center">Cargando…</p>
+    <noscript><p class="notice warn">Necesitas activar JavaScript para votar.</p></noscript>
+
+    <div class="layout">
+      <section id="ballot" aria-label="Categorías" hidden><div id="categories"></div></section>
+      <aside id="progress" class="progress" aria-label="Tu progreso" hidden>
+        <h2>Tu progreso</h2>
+        <p id="count" aria-live="polite"></p>
+        <div class="track" aria-hidden="true"><div id="bar"></div></div>
+        <button id="review" class="btn primary" type="button" disabled>Completa todo</button>
+      </aside>
+    </div>
+
+    <section id="done" class="panel done-panel" hidden>
+      <h2 id="done-title" tabindex="-1"></h2>
+      <p id="done-text"></p>
+      <div id="recap" hidden>
+        <p id="recap-status" role="status"></p>
+        <button id="share" class="btn primary" type="button" hidden>Compartir</button>
+        <div id="recap-images"></div>
+      </div>
+    </section>
+
+    <section id="faq" class="faq" hidden>
+      <h2>Preguntas frecuentes</h2>
+      <div id="faq-list"></div>
+    </section>
+  </main>
+
+  <footer>
+    <p>PSICO AWARDS 2026 · Evento estudiantil independiente.</p>
+    <p><a href="admin.html">Administración</a></p>
+  </footer>
+
+  <dialog id="review-dialog" aria-labelledby="review-title">
+    <div class="dialog-head"><h2 id="review-title">Revisa tus votos</h2><button class="icon" type="button" data-close aria-label="Cerrar">✕</button></div>
+    <ul id="review-list" class="review-list"></ul>
+    <p id="review-note" class="muted"></p>
+    <p id="review-error" class="error" role="alert"></p>
+    <div class="actions"><button class="btn ghost" type="button" data-close>Seguir eligiendo</button><button id="send" class="btn primary" type="button">Enviar mi votación</button></div>
+  </dialog>
+
+  <dialog id="video-dialog" class="wide" aria-labelledby="video-title">
+    <div class="dialog-head"><h2 id="video-title">Video</h2><button class="icon" type="button" data-close aria-label="Cerrar video">✕</button></div>
+    <div id="video-frame" class="video"></div>
+    <p><a id="video-link" href="#" target="_blank" rel="noopener noreferrer">Abrir en YouTube</a></p>
+  </dialog>
+
+  <script src="assets/vendor/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/recap.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

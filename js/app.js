@@ -1,0 +1,271 @@
+'use strict';
+(async () => {
+  const { h, youtubeId, thumbnail, errorText } = Psico;
+  const $ = (id) => document.getElementById(id);
+  const store = {
+    get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } }
+  };
+  const notice = (text, kind = 'info') => {
+    const el = $('notice');
+    el.textContent = text; el.className = 'notice ' + kind; el.hidden = !text;
+  };
+
+  if (!Psico.configured) {
+    $('loading').hidden = true;
+    notice('La página todavía no está conectada a la base de datos. Completa js/config.js siguiendo la guía.', 'warn');
+    return;
+  }
+
+  const db = Psico.client({ auth: { storageKey: 'psico-voto' } });
+  let status, session = null, categories = [], voterId = null;
+  let choices = store.get('psico-elecciones') || {};
+
+  // Identificador del navegador: solo se usa en modo abierto. No es un dato personal.
+  function deviceId() {
+    let id = store.get('psico-dispositivo');
+    if (!id) {
+      id = crypto.randomUUID();
+      store.set('psico-dispositivo', id);
+    }
+    return id;
+  }
+  const isGoogle = () => status.access_mode === 'google';
+  const device = () => (isGoogle() ? null : deviceId());
+
+  async function load() {
+    const urlError = new URLSearchParams(location.hash.slice(1)).get('error_description') ||
+      new URLSearchParams(location.search).get('error_description');
+
+    const st = await db.rpc('public_status');
+    if (st.error) throw st.error;
+    status = st.data;
+    if (isGoogle()) session = (await db.auth.getSession()).data.session;
+
+    const [c, n] = await Promise.all([
+      db.from('categories').select('*').eq('active', true).order('position').order('name'),
+      db.from('nominees').select('*').eq('active', true).order('position').order('name')
+    ]);
+    if (c.error || n.error) throw c.error || n.error;
+    categories = c.data
+      .map((cat) => ({ ...cat, nominees: n.data.filter((x) => x.category_id === cat.id) }))
+      .filter((cat) => cat.nominees.length);
+
+    // Descarta elecciones que ya no existen.
+    choices = Object.fromEntries(Object.entries(choices).filter(([cid, nid]) =>
+      categories.some((cat) => cat.id === cid && cat.nominees.some((x) => x.id === nid))));
+
+    voterId = isGoogle() ? session?.user.id ?? null : deviceId();
+    renderAccount();
+    renderFaq();
+    $('loading').hidden = true;
+
+    if (voterId) {
+      const v = await db.rpc('voter_state', { p_device: device() });
+      if (v.error) {
+        if (v.error.message.includes('CORREO_NO_PERMITIDO')) {
+          await db.auth.signOut({ scope: 'local' });
+          session = null; voterId = null; renderAccount();
+          notice(errorText(v.error) + ' Vuelve a intentarlo con tu correo institucional.', 'warn');
+        } else throw v.error;
+      } else if (v.data.has_voted) {
+        return showDone(false);
+      }
+    }
+    if (urlError) notice('No se pudo iniciar sesión: ' + urlError, 'warn');
+    else if (!status.is_open) notice('La votación está cerrada por ahora. Puedes mirar las categorías.', 'info');
+    renderBallot();
+
+    if (status.is_open && session && sessionStorage.getItem('psico-revisar') && allChosen()) openReview();
+    sessionStorage.removeItem('psico-revisar');
+  }
+
+  function signIn() {
+    sessionStorage.setItem('psico-revisar', '1');
+    db.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } }
+    });
+  }
+
+  function renderAccount() {
+    const el = $('account');
+    el.replaceChildren();
+    if (!isGoogle()) return;
+    if (session) {
+      el.append(h('button', { class: 'btn ghost', onclick: async () => {
+        await db.auth.signOut({ scope: 'local' }); location.reload();
+      } }, 'Cerrar sesión'));
+    } else {
+      el.append(h('button', { class: 'btn ghost', onclick: signIn }, 'Iniciar sesión'));
+    }
+  }
+
+  function renderFaq() {
+    const qa = [
+      ['¿Cómo voto?', 'Abre cada categoría, elige un nominado y pulsa «Revisar mis votos». Después confirma el envío.'],
+      ['¿Necesito iniciar sesión?', isGoogle()
+        ? 'Sí. Usamos tu cuenta institucional de Google para permitir un voto por cuenta.'
+        : 'No. La votación es abierta para quien tenga el enlace. Se limita un voto por navegador, pero esa medida no es infalible.'],
+      ['¿Puedo cambiar mis votos después de enviarlos?', 'No. Revisa bien tus elecciones antes de confirmar.'],
+      ['¿Qué datos se guardan?', isGoogle()
+        ? 'El servicio de inicio de sesión guarda tu nombre y correo de Google. El registro de votos no incluye tu correo y tus elecciones se guardan separadas de la constancia de que ya votaste.'
+        : 'No pedimos nombre ni correo. Tu navegador recibe un identificador aleatorio para recordar que ya votó.'],
+      ['¿Cuándo se sabrán los resultados?', 'La organización los anunciará después del cierre. Esta página no muestra conteos.']
+    ];
+    $('faq-list').replaceChildren(...qa.map(([q, a]) => h('details', { class: 'faq-item' }, h('summary', {}, q), h('p', {}, a))));
+    $('faq').hidden = false;
+  }
+
+  const allChosen = () => categories.length > 0 && categories.every((c) => choices[c.id]);
+
+  function renderBallot() {
+    const list = $('categories');
+    if (!categories.length) {
+      list.replaceChildren(h('div', { class: 'panel empty' },
+        h('h2', {}, 'Las categorías se anunciarán pronto'),
+        h('p', {}, 'Vuelve más adelante para conocer a los nominados.')));
+      $('ballot').hidden = false;
+      $('progress').hidden = true;
+      return;
+    }
+    list.replaceChildren(...categories.map((cat, i) => h('details', { class: 'category', 'data-id': cat.id, open: i === 0 },
+      h('summary', {},
+        h('span', { class: 'num', 'aria-hidden': 'true' }, String(i + 1)),
+        h('h2', {}, cat.name),
+        h('span', { class: 'picked' })),
+      h('fieldset', {},
+        h('legend', { class: 'sr-only' }, `Elige un nominado en ${cat.name}`),
+        cat.description && h('p', { class: 'cat-desc' }, cat.description),
+        h('div', { class: 'grid' }, cat.nominees.map((n) => card(cat, n)))))));
+    $('ballot').hidden = false;
+    $('progress').hidden = false;
+    updateProgress();
+  }
+
+  function card(cat, n) {
+    const src = thumbnail(n);
+    const placeholder = () => h('div', { class: 'thumb placeholder', 'aria-hidden': 'true' }, 'Ψ');
+    const img = src ? h('img', { class: 'thumb', src, alt: `Imagen de ${n.name}`, loading: 'lazy' }) : placeholder();
+    if (src) img.addEventListener('error', () => img.replaceWith(placeholder()));
+    const radio = h('input', {
+      type: 'radio', name: 'cat-' + cat.id, value: n.id, class: 'sr-only',
+      checked: choices[cat.id] === n.id, disabled: !status.is_open,
+      onchange: () => { choices[cat.id] = n.id; store.set('psico-elecciones', choices); updateProgress(); }
+    });
+    const video = youtubeId(n.youtube_url);
+    return h('article', { class: 'card' },
+      img,
+      h('h3', {}, n.name),
+      n.description && h('p', {}, n.description),
+      h('div', { class: 'card-actions' },
+        n.youtube_url && (video
+          ? h('button', { type: 'button', class: 'btn ghost', onclick: () => openVideo(video, n),
+            'aria-label': `Ver video de ${n.name}` }, '▶ Ver video')
+          : h('a', { class: 'btn ghost', href: n.youtube_url, target: '_blank', rel: 'noopener noreferrer' }, 'Ver en YouTube')),
+        h('label', { class: 'vote' }, radio,
+          h('span', { class: 'btn' }, h('span', { class: 'off' }, 'Elegir'), h('span', { class: 'on' }, '✓ Elegido'),
+            h('span', { class: 'sr-only' }, ' ' + n.name)))));
+  }
+
+  function openVideo(id, n) {
+    $('video-title').textContent = n.name;
+    $('video-frame').replaceChildren(h('iframe', {
+      src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`, title: `Video de ${n.name}`,
+      allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin', allowfullscreen: true
+    }));
+    $('video-link').href = n.youtube_url;
+    $('video-dialog').showModal();
+  }
+  $('video-dialog').addEventListener('close', () => $('video-frame').replaceChildren());
+
+  function updateProgress() {
+    const done = categories.filter((c) => choices[c.id]).length;
+    for (const el of $('categories').children) {
+      const chosen = Boolean(choices[el.dataset.id]);
+      el.classList.toggle('done', chosen);
+      el.querySelector('.picked').textContent = chosen ? 'Seleccionado ✓' : '';
+    }
+    $('count').textContent = `${done} de ${categories.length} categorías`;
+    $('bar').style.width = (100 * done / categories.length) + '%';
+    const btn = $('review');
+    btn.disabled = !status.is_open || !allChosen();
+    btn.textContent = !status.is_open ? 'Votación cerrada' : allChosen() ? 'Revisar mis votos' : 'Completa todo';
+  }
+
+  const summaryItems = () => categories.map((c) => {
+    const n = c.nominees.find((x) => x.id === choices[c.id]);
+    return { category: c.name, nominee: n.name, img: thumbnail(n) };
+  });
+
+  function openReview() {
+    $('review-list').replaceChildren(...summaryItems().map((i) =>
+      h('li', {}, h('span', {}, i.category), h('strong', {}, i.nominee))));
+    $('review-error').textContent = '';
+    const needsLogin = isGoogle() && !session;
+    $('send').textContent = needsLogin ? 'Iniciar sesión con Google' : 'Enviar mi votación';
+    $('review-note').textContent = needsLogin
+      ? 'Para enviar, inicia sesión con tu cuenta institucional. Tus elecciones se conservan.'
+      : 'Después de enviar no podrás cambiar tus votos.';
+    $('review-dialog').showModal();
+  }
+  $('review').addEventListener('click', openReview);
+
+  $('send').addEventListener('click', async () => {
+    if (isGoogle() && !session) return signIn();
+    const btn = $('send');
+    btn.disabled = true; btn.textContent = 'Enviando…';
+    const items = summaryItems();
+    let error;
+    try { ({ error } = await db.rpc('submit_ballot', { p_choices: choices, p_device: device() })); }
+    catch (e) { error = e; }
+    btn.disabled = false; btn.textContent = 'Enviar mi votación';
+    if (error) {
+      $('review-error').textContent = errorText(error);
+      if (error.message.includes('YA_VOTASTE')) { $('review-dialog').close(); showDone(false); }
+      return;
+    }
+    store.set('psico-recap', { voter: voterId, items });
+    store.set('psico-elecciones', {});
+    $('review-dialog').close();
+    showDone(true);
+  });
+
+  async function showDone(justSent) {
+    notice('');
+    $('ballot').hidden = true; $('progress').hidden = true; $('done').hidden = false;
+    $('done-title').textContent = justSent ? '¡Votación enviada!' : 'Tu voto ya está registrado';
+    $('done-text').textContent = justSent
+      ? 'Gracias por participar. Guarda o comparte tu resumen.'
+      : 'Solo se admite un envío. ¡Gracias por participar!';
+    $('done-title').focus();
+
+    const saved = store.get('psico-recap');
+    if (!saved || saved.voter !== voterId) return;
+    $('recap').hidden = false;
+    $('recap-status').textContent = 'Preparando tu imagen…';
+    try {
+      const files = await Recap.create(saved.items);
+      $('recap-images').replaceChildren(...files.map((f, i) => {
+        const url = URL.createObjectURL(f);
+        return h('figure', {},
+          h('img', { src: url, alt: 'Resumen de tus votos: ' + saved.items.map((x) => `${x.category}: ${x.nominee}`).join('; ') }),
+          h('a', { class: 'btn', href: url, download: f.name }, files.length > 1 ? `Descargar ${i + 1}` : 'Descargar imagen'));
+      }));
+      $('recap-status').textContent = '';
+      if (navigator.canShare?.({ files })) {
+        $('share').hidden = false;
+        $('share').onclick = () => navigator.share({ files, title: 'Mis votos · PSICO AWARDS 2026' }).catch(() => {});
+      }
+    } catch {
+      $('recap-status').textContent = 'No se pudo crear la imagen en este navegador. Tu voto sí quedó registrado.';
+    }
+  }
+
+  for (const d of document.querySelectorAll('dialog')) {
+    d.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => d.close()));
+  }
+
+  try { await load(); }
+  catch (e) { $('loading').hidden = true; notice(errorText(e), 'warn'); }
+})();

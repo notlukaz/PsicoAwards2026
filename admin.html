@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Administración · PSICO AWARDS 2026</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="40" height="40"><span>PSICO <b>AWARDS</b></span></a>
+    <span class="muted">Administración</span>
+    <button id="logout" class="btn ghost" type="button" hidden>Cerrar sesión</button>
+  </header>
+  <main class="admin">
+    <p id="notice" class="notice" role="status" hidden></p>
+    <form id="login" class="panel narrow" hidden>
+      <h1>Entrar</h1>
+      <label>Correo <input type="email" name="email" autocomplete="username" required></label>
+      <label>Contraseña <input type="password" name="password" autocomplete="current-password" required></label>
+      <button class="btn primary">Entrar</button>
+    </form>
+    <div id="panel" hidden>
+      <nav class="tabs" aria-label="Secciones">
+        <button type="button" data-tab="content">Categorías</button>
+        <button type="button" data-tab="voting">Votación</button>
+        <button type="button" data-tab="results">Resultados</button>
+        <button type="button" data-tab="access">Accesos</button>
+      </nav>
+      <div id="view"></div>
+    </div>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="dialog-head"><h2 id="editor-title"></h2><button class="icon" type="button" id="editor-x" aria-label="Cerrar">✕</button></div>
+      <div id="editor-fields"></div>
+      <p id="editor-error" class="error" role="alert"></p>
+      <div class="actions"><button class="btn ghost" type="button" id="editor-cancel">Cancelar</button><button class="btn primary" id="editor-save">Guardar</button></div>
+    </form>
+  </dialog>
+  <script src="assets/vendor/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
