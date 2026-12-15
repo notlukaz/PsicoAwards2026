@@ -105,13 +105,10 @@
     const qa = [
       ['¿Cómo voto?', 'Abre cada categoría, elige un nominado y pulsa «Revisar mis votos». Después confirma el envío.'],
       ['¿Necesito iniciar sesión?', isGoogle()
-        ? 'Sí. Usamos tu cuenta institucional de Google para permitir un voto por cuenta.'
-        : 'No. La votación es abierta para quien tenga el enlace. Se limita un voto por navegador, pero esa medida no es infalible.'],
+        ? 'No. Solo necesitas el enlace. Cuando envías tu voto, queda registrado y la página bloquea otro voto.'
+        : 'No. Solo necesitas el enlace. Cuando envías tu voto, queda registrado y la página bloquea otro voto.'],
       ['¿Puedo cambiar mis votos después de enviarlos?', 'No. Revisa bien tus elecciones antes de confirmar.'],
-      ['¿Qué datos se guardan?', isGoogle()
-        ? 'El servicio de inicio de sesión guarda tu nombre y correo de Google. El registro de votos no incluye tu correo y tus elecciones se guardan separadas de la constancia de que ya votaste.'
-        : 'No pedimos nombre ni correo. Tu navegador recibe un identificador aleatorio para recordar que ya votó.'],
-      ['¿Cuándo se sabrán los resultados?', 'La organización los anunciará después del cierre. Esta página no muestra conteos.']
+      ['¿Cuándo se sabrán los resultados?', 'En la misma premiación :3.']
     ];
     $('faq-list').replaceChildren(...qa.map(([q, a]) => h('details', { class: 'faq-item' }, h('summary', {}, q), h('p', {}, a))));
     $('faq').hidden = false;
