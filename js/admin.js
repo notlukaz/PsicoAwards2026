@@ -232,7 +232,7 @@
         h('h2', {}, 'Quién puede votar'),
         mode('google', 'Google con correo institucional', ''),
         mode('open', 'Abierta con el enlace', ''),
-        field('Dominio institucional (solo para Google)', 'domain', settings.allowed_domain, { placeholder: 'ejemplo.edu.pe', maxlength: 100 }),
+        field('Dominio institucional', 'domain', settings.allowed_domain, { placeholder: 'ejemplo.edu.pe', maxlength: 100 }),
         h('button', { class: 'btn primary' }, 'Guardar'))
     ];
   }
