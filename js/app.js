@@ -108,7 +108,7 @@
         ? 'No. Solo necesitas el enlace. Cuando envías tu voto, queda registrado y la página bloquea otro voto.'
         : 'No. Solo necesitas el enlace. Cuando envías tu voto, queda registrado y la página bloquea otro voto.'],
       ['¿Puedo cambiar mis votos después de enviarlos?', 'No. Revisa bien tus elecciones antes de confirmar.'],
-      ['¿Cuándo se sabrán los resultados?', 'En la misma premiación :3.']
+      ['¿Cuándo se sabrán los resultados?', 'En la misma premiación :3']
     ];
     $('faq-list').replaceChildren(...qa.map(([q, a]) => h('details', { class: 'faq-item' }, h('summary', {}, q), h('p', {}, a))));
     $('faq').hidden = false;
