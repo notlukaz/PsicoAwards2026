@@ -152,3 +152,4 @@ input:not([type=radio]), textarea {
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
 @media (max-width: 520px) { .top > span.muted { display: none; } .top .btn { padding: .4rem .7rem; } }
+main, footer { position: relative; z-index: 1; }
