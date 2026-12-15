@@ -230,8 +230,8 @@
         update({ access_mode: f.get('mode'), allowed_domain: domain }, 'Ajustes guardados.');
       } },
         h('h2', {}, 'Quién puede votar'),
-        mode('google', 'Google con correo institucional', 'Un voto por cuenta. Requiere configurar Google (ver guía).'),
-        mode('open', 'Abierta con el enlace', 'Sin correo. Un voto por navegador; NO garantiza un voto por persona.'),
+        mode('google', 'Google con correo institucional', ''),
+        mode('open', 'Abierta con el enlace', ''),
         field('Dominio institucional (solo para Google)', 'domain', settings.allowed_domain, { placeholder: 'ejemplo.edu.pe', maxlength: 100 }),
         h('button', { class: 'btn primary' }, 'Guardar'))
     ];
