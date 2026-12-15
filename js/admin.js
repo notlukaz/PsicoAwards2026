@@ -265,7 +265,7 @@
         run(() => must(db.rpc('admin_reset_votes', { p_confirm: word })), 'Votos borrados.');
       } },
         h('h2', {}, 'Borrar todos los votos'),
-        h('p', {}, 'Para limpiar las pruebas antes del evento. No se puede deshacer; exporta el CSV primero.'),
+        h('p', {}, 'No se puede deshacer'),
         field('Escribe BORRAR', 'word', '', { required: true }),
         h('button', { class: 'btn' }, 'Borrar votos'))
     ];
@@ -300,7 +300,6 @@
         run(() => must(db.rpc('admin_add', { p_email: email })), 'Administradora añadida.');
       } },
         h('h2', {}, 'Invitar a otra persona'),
-        h('p', {}, 'Primero crea su usuario en Supabase > Authentication > Users > Add user (con «Auto Confirm User»). Después escribe aquí su correo.'),
         field('Correo', 'email', '', { type: 'email', required: true }),
         h('button', { class: 'btn primary' }, 'Dar acceso')),
       h('form', { class: 'panel', onsubmit: (e) => {
