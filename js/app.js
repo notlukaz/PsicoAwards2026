@@ -105,8 +105,8 @@
     const qa = [
       ['¿Cómo voto?', 'Abre cada categoría, elige un nominado y pulsa «Revisar mis votos». Después confirma el envío.'],
       ['¿Necesito iniciar sesión?', isGoogle()
-        ? 'No. Solo necesitas el enlace. Cuando envías tu voto, queda registrado y la página bloquea otro voto.'
-        : 'No. Solo necesitas el enlace. Cuando envías tu voto, queda registrado y la página bloquea otro voto.'],
+        ? 'Sí, necesitas iniciar sesión con tu correo institucional para poder emitir tu voto, SOLO puedes votar una vez.'
+        : 'Sí, necesitas iniciar sesión con tu correo institucional para poder emitir tu voto, SOLO puedes votar una vez.'],
       ['¿Puedo cambiar mis votos después de enviarlos?', 'No. Revisa bien tus elecciones antes de confirmar.'],
       ['¿Cuándo se sabrán los resultados?', 'En la misma premiación :3']
     ];
