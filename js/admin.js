@@ -52,7 +52,7 @@
   // Pestaña «Colaboradores» (se agrega desde aquí para no depender de admin.html).
   const tabsBar = document.querySelector('.tabs');
   if (tabsBar && !tabsBar.querySelector('[data-tab=team]')) {
-    const teamTab = h('button', { type: 'button', 'data-tab': 'team' }, 'Colaboradores');
+    const teamTab = h('button', { type: 'button', 'data-tab': 'team' }, 'Organizadores');
     const first = tabsBar.querySelector('[data-tab=content]');
     if (first) first.after(teamTab); else tabsBar.append(teamTab);
   }
@@ -221,12 +221,12 @@
 
   // ---------- Colaboradores ----------
   function teamView() {
-    if (teamError) return [h('p', { class: 'notice warn' }, 'Falta crear la tabla de colaboradores. Ejecuta el comando SQL de colaboradores en Supabase.')];
+    if (teamError) return [h('p', { class: 'notice warn' }, 'Falta crear la tabla de organizadores. Ejecuta el comando SQL indicado en Supabase.')];
     return [
-      h('button', { class: 'btn primary', type: 'button', onclick: () => editMember() }, '+ Añadir colaborador'),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => editMember() }, '+ Añadir organizador'),
       collaborators.length
         ? h('section', { class: 'panel' }, collaborators.map((m, i) => row(m, i, collaborators, 'collaborators', () => editMember(m))))
-        : h('p', { class: 'panel' }, 'Todavía no hay colaboradores.')
+        : h('p', { class: 'panel' }, 'Todavía no hay organizadores.')
     ];
   }
 
@@ -250,7 +250,7 @@
   }
 
   function editMember(m) {
-    openEditor(m ? 'Editar colaborador' : 'Nuevo colaborador', [
+    openEditor(m ? 'Editar organizador' : 'Nuevo organizador', [
       field('Nombre', 'name', m?.name, { required: true }),
       field('Rol en el evento (opcional)', 'role', m?.role),
       h('label', {}, 'Mensaje corto (opcional)', h('textarea', { name: 'description', maxlength: 300, rows: 2 }, m?.description || '')),
