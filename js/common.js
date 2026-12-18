@@ -21,8 +21,46 @@ const Psico = (() => {
     const m = String(url || '').match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})/);
     return m ? m[1] : null;
   };
-  const thumbnail = (n) => n.image_url ||
-    (youtubeId(n.youtube_url) ? `https://i.ytimg.com/vi/${youtubeId(n.youtube_url)}/hqdefault.jpg` : '');
+
+  // Reconoce el tipo de enlace de video. Devuelve null si no se puede reproducir dentro de la página.
+  function videoInfo(url) {
+    const u = String(url || '').trim();
+    if (!/^https:\/\//i.test(u)) return null;
+    const yt = /(?:youtube\.com|youtu\.be)\//i.test(u) ? youtubeId(u) : null;
+    if (yt) return { kind: 'youtube', src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1`, label: 'YouTube' };
+    const drive = u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?id=)([\w-]{10,})/i);
+    if (drive) return { kind: 'drive', src: `https://drive.google.com/file/d/${drive[1]}/preview`, label: 'Google Drive',
+      thumb: `https://drive.google.com/thumbnail?id=${drive[1]}&sz=w640` };
+    const tt = u.match(/tiktok\.com\/@[\w.-]+\/video\/(\d{8,25})/i);
+    if (tt) return { kind: 'tiktok', src: `https://www.tiktok.com/embed/v2/${tt[1]}`, label: 'TikTok', vertical: true };
+    if (/\.(mp4|webm)(\?.*)?$/i.test(u)) return { kind: 'file', src: u, label: 'el enlace original' };
+    return null;
+  }
+  const thumbnail = (n) => {
+    if (n.image_url) return n.image_url;
+    for (const url of [n.youtube_url, n.alt_url]) {
+      const v = videoInfo(url);
+      if (v?.kind === 'youtube') return `https://i.ytimg.com/vi/${youtubeId(url)}/hqdefault.jpg`;
+      if (v?.thumb) return v.thumb;
+    }
+    return '';
+  };
+
+  // Nombre legible del sitio de un enlace, para el texto "Abrir en ...".
+  function siteName(url) {
+    const v = videoInfo(url);
+    if (v && v.kind !== 'file') return v.label;
+    return /youtube\.com|youtu\.be/i.test(url) ? 'YouTube' : 'el enlace original';
+  }
+
+  // Elige qué video se reproduce dentro de la página y cuál enlace queda como alternativa.
+  function pickVideo(n) {
+    const urls = [n.youtube_url, n.alt_url].map((u) => String(u || '').trim()).filter(Boolean);
+    if (!urls.length) return null;
+    const embedUrl = urls.find((u) => videoInfo(u));
+    const other = urls.find((u) => u !== embedUrl) || null;
+    return { embed: embedUrl ? videoInfo(embedUrl) : null, embedUrl, other, first: urls[0] };
+  }
 
   const MESSAGES = {
     VOTACION_CERRADA: 'La votación está cerrada.',
@@ -50,5 +88,5 @@ const Psico = (() => {
     return 'Algo salió mal: ' + raw;
   }
 
-  return { configured, client, h, youtubeId, thumbnail, errorText };
+  return { configured, client, h, youtubeId, videoInfo, pickVideo, siteName, thumbnail, errorText };
 })();
