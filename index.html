@@ -13,13 +13,13 @@
   <a class="skip" href="#main">Saltar al contenido</a>
   <header class="top">
     <a class="brand" href="./"><img src="assets/logo.svg" alt="" width="40" height="40"><span>PSICO <b>AWARDS</b></span></a>
-    <nav aria-label="Principal"><a href="#main">Votaciones</a><a href="#faq">Preguntas</a></nav>
+    <nav aria-label="Principal"><a href="#main">Votaciones</a><a id="team-link" href="#team" hidden>Colaboradores</a><a href="#faq">Preguntas</a></nav>
     <div id="account"></div>
   </header>
 
   <main id="main" tabindex="-1">
     <section class="hero">
-      <p class="eyebrow">Premios estudiantiles</p>
+      <p class="eyebrow">Premiaciones estudiantiles</p>
       <h1>PSICO AWARDS <span>2026</span></h1>
       <p>Elige un favorito en cada categoría, revisa tus elecciones y envía tu voto.</p>
     </section>
@@ -47,6 +47,12 @@
         <button id="share" class="btn primary" type="button" hidden>Compartir</button>
         <div id="recap-images"></div>
       </div>
+    </section>
+
+    <section id="team" class="team" aria-labelledby="team-title" hidden>
+      <h2 id="team-title">Colaboradores</h2>
+      <p class="muted">Gracias a quienes hicieron posible este evento.</p>
+      <div id="team-grid" class="team-grid"></div>
     </section>
 
     <section id="faq" class="faq" hidden>
