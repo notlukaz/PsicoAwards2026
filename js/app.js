@@ -127,17 +127,72 @@
       return;
     }
     list.replaceChildren(...categories.map((cat, i) => h('details', { class: 'category', 'data-id': cat.id, open: i === 0 },
-      h('summary', {},
-        h('span', { class: 'num', 'aria-hidden': 'true' }, String(i + 1)),
+      h('summary', { onclick: (e) => {
+        // Una sola categoría abierta a la vez: se controla el clic en lugar del comportamiento por defecto.
+        e.preventDefault();
+        const d = e.currentTarget.parentElement;
+        if (d.open) { d.open = false; updateNav(); } else openCat(i);
+      } },
+      h('span', { class: 'num', 'aria-hidden': 'true' }, String(i + 1)),
         h('h2', {}, cat.name),
         h('span', { class: 'picked' })),
       h('fieldset', {},
         h('legend', { class: 'sr-only' }, `Elige un nominado en ${cat.name}`),
         cat.description && h('p', { class: 'cat-desc' }, cat.description),
-        h('div', { class: 'grid' }, cat.nominees.map((n) => card(cat, n)))))));
+        h('div', { class: 'grid' }, cat.nominees.map((n) => card(cat, n))),
+        catButtons(i)))));
+    renderNav();
     $('ballot').hidden = false;
     $('progress').hidden = false;
     updateProgress();
+  }
+
+  // Abre la categoría i, cierra las demás y baja hasta ella.
+  function openCat(i, scroll = true) {
+    const kids = [...$('categories').children];
+    kids.forEach((d, k) => { d.open = k === i; });
+    updateNav();
+    if (scroll) kids[i].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  const firstMissing = () => categories.findIndex((c) => !choices[c.id]);
+  function finish() {
+    const m = firstMissing();
+    if (m === -1) openReview(); else openCat(m);
+  }
+
+  // Botones «Anterior» y «Siguiente» al final de cada categoría.
+  function catButtons(i) {
+    const last = i === categories.length - 1;
+    return h('div', { class: 'cat-nav' },
+      i > 0 && h('button', { type: 'button', class: 'btn ghost', onclick: () => openCat(i - 1) }, '← Anterior'),
+      !last
+        ? h('button', { type: 'button', class: 'btn next', onclick: () => openCat(i + 1) }, 'Siguiente →')
+        : status.is_open && h('button', { type: 'button', class: 'btn next finish', onclick: finish }, 'Ir a la que falta'));
+  }
+
+  // Fila de números para saltar a cualquier categoría.
+  function renderNav() {
+    const nav = $('catnav');
+    if (!nav) return;
+    nav.replaceChildren(...categories.map((c, i) => h('button', { type: 'button', class: 'chip', onclick: () => openCat(i) }, String(i + 1))));
+    nav.hidden = false;
+  }
+  function updateNav() {
+    const nav = $('catnav');
+    if (!nav) return;
+    [...nav.children].forEach((chip, i) => {
+      const cat = categories[i];
+      const done = Boolean(choices[cat.id]);
+      const current = Boolean($('categories').children[i]?.open);
+      chip.classList.toggle('done', done);
+      chip.classList.toggle('current', current);
+      chip.setAttribute('aria-label', `Ir a la categoría ${i + 1}: ${cat.name}${done ? ' (ya elegida)' : ''}`);
+      if (current) chip.setAttribute('aria-current', 'true'); else chip.removeAttribute('aria-current');
+      if (current && nav.scrollWidth > nav.clientWidth) {
+        nav.scrollTo({ left: chip.offsetLeft - nav.clientWidth / 2 + chip.offsetWidth / 2, behavior: 'smooth' });
+      }
+    });
   }
 
   function card(cat, n) {
@@ -191,6 +246,10 @@
       el.classList.toggle('done', chosen);
       el.querySelector('.picked').textContent = chosen ? 'Seleccionado ✓' : '';
     }
+    const fin = $('categories').querySelector('.finish');
+    if (fin) fin.textContent = allChosen() ? 'Revisar mis votos' : 'Ir a la que falta';
+    for (const el of $('categories').children) el.querySelector('.next')?.classList.toggle('primary', Boolean(choices[el.dataset.id]));
+    updateNav();
     $('count').textContent = `${done} de ${categories.length} categorías`;
     $('bar').style.width = (100 * done / categories.length) + '%';
     const btn = $('review');
