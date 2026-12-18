@@ -197,3 +197,19 @@ main, footer { position: relative; z-index: 1; }
   .cat-nav .btn { flex: 1; }
 }
 
+/* Colaboradores */
+.team { margin: 3rem auto 0; text-align: center; scroll-margin-top: 5rem; }
+.team h2 { margin-bottom: .2rem; }
+.team-grid { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 1rem; margin-top: 1.25rem; }
+.member { flex: 0 1 220px; min-width: 0; display: flex; flex-direction: column; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 1.2rem; padding: .9rem; }
+.member-photo { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: .9rem; background: var(--ink); margin-bottom: .7rem; }
+.member h3 { margin: 0 0 .2rem; font-size: 1.1rem; overflow-wrap: anywhere; }
+.member-role { margin: 0 0 .3rem; color: var(--gold); font-weight: 600; font-size: .9rem; }
+.member-text { margin: 0 0 .4rem; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.member-links { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; padding-top: .4rem; }
+.member-links a { display: inline-flex; align-items: center; min-height: 36px; padding: .2rem .8rem; border: 1px solid var(--line); border-radius: 2rem; font-size: .85rem; text-decoration: none; color: var(--blue-soft); }
+.member-links a:hover { border-color: var(--blue); }
+@media (max-width: 700px) {
+  .team-grid { gap: .6rem; }
+  .member { flex-basis: calc(50% - .3rem); padding: .6rem; }
+}
