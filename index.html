@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co; frame-src https://www.youtube-nocookie.com https://drive.google.com https://www.tiktok.com; media-src 'self' https://*.supabase.co; object-src; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data: blob:; connect-src 'self' https://*.supabase.co; frame-src https://www.youtube-nocookie.com https://drive.google.com https://www.tiktok.com; media-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>PSICO AWARDS 2026</title>
   <meta name="description" content="Vota en PSICO AWARDS 2026, premios estudiantiles independientes.">
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
@@ -34,6 +34,7 @@
         <h2>Tu progreso</h2>
         <p id="count" aria-live="polite"></p>
         <div class="track" aria-hidden="true"><div id="bar"></div></div>
+        <div id="catnav" class="catnav" role="group" aria-label="Ir a una categoría" hidden></div>
         <button id="review" class="btn primary" type="button" disabled>Completa todo</button>
       </aside>
     </div>
@@ -56,7 +57,7 @@
 
   <footer>
     <p>PSICO AWARDS 2026 · ¡Gracias por ser parte!</p>
-    <p><a href="admin.html">🤫</a></p>
+    <p><a href="admin.html">🦭</a></p>
   </footer>
 
   <dialog id="review-dialog" aria-labelledby="review-title">
