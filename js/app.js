@@ -1,6 +1,6 @@
 'use strict';
 (async () => {
-  const { h, youtubeId, thumbnail, errorText } = Psico;
+  const { h, pickVideo, siteName, thumbnail, errorText } = Psico;
   const $ = (id) => document.getElementById(id);
   const store = {
     get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
@@ -150,28 +150,36 @@
       checked: choices[cat.id] === n.id, disabled: !status.is_open,
       onchange: () => { choices[cat.id] = n.id; store.set('psico-elecciones', choices); updateProgress(); }
     });
-    const video = youtubeId(n.youtube_url);
+    const video = pickVideo(n);
     return h('article', { class: 'card' },
       img,
       h('h3', {}, n.name),
       n.description && h('p', {}, n.description),
       h('div', { class: 'card-actions' },
-        n.youtube_url && (video
+        video && (video.embed
           ? h('button', { type: 'button', class: 'btn ghost', onclick: () => openVideo(video, n),
             'aria-label': `Ver video de ${n.name}` }, '▶ Ver video')
-          : h('a', { class: 'btn ghost', href: n.youtube_url, target: '_blank', rel: 'noopener noreferrer' }, 'Ver en YouTube')),
+          : h('a', { class: 'btn ghost', href: video.first, target: '_blank', rel: 'noopener noreferrer' }, 'Ver video')),
         h('label', { class: 'vote' }, radio,
           h('span', { class: 'btn' }, h('span', { class: 'off' }, 'Elegir'), h('span', { class: 'on' }, '✓ Elegido'),
             h('span', { class: 'sr-only' }, ' ' + n.name)))));
   }
 
-  function openVideo(id, n) {
+  function openVideo(video, n) {
     $('video-title').textContent = n.name;
-    $('video-frame').replaceChildren(h('iframe', {
-      src: `https://www.youtube-nocookie.com/embed/${id}?autoplay=1`, title: `Video de ${n.name}`,
-      allow: 'autoplay; encrypted-media; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin', allowfullscreen: true
-    }));
-    $('video-link').href = n.youtube_url;
+    const { embed } = video;
+    const frame = $('video-frame');
+    frame.classList.toggle('vertical', Boolean(embed.vertical));
+    frame.replaceChildren(embed.kind === 'file'
+      ? h('video', { src: embed.src, controls: true, autoplay: true, playsinline: true, preload: 'metadata' })
+      : h('iframe', {
+        src: embed.src, title: `Video de ${n.name}`,
+        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+        referrerpolicy: 'strict-origin-when-cross-origin', allowfullscreen: true
+      }));
+    const target = video.other || video.embedUrl;
+    $('video-link').href = target;
+    $('video-link').textContent = `¿No carga? Abrir en ${siteName(target)}`;
     $('video-dialog').showModal();
   }
   $('video-dialog').addEventListener('close', () => $('video-frame').replaceChildren());
