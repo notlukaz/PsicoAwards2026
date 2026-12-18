@@ -352,7 +352,11 @@
       if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const csv = [['Categoría', 'Nominado', 'Votos'], ...rows.map((r) => [r.category, r.nominee, r.votes])]
+    // Porcentaje sobre el total de votos de cada categoría (igual que en el panel).
+    const sums = new Map();
+    rows.forEach((r) => sums.set(r.category_id, (sums.get(r.category_id) || 0) + Number(r.votes)));
+    const pct = (r) => { const s = sums.get(r.category_id); return (s ? Math.round(100 * r.votes / s) : 0) + '%'; };
+    const csv = [['Categoría', 'Nominado', 'Votos', 'Porcentaje'], ...rows.map((r) => [r.category, r.nominee, r.votes, pct(r)])]
       .map((line) => line.map(cell).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     h('a', { href: url, download: 'resultados-psico-awards-2026.csv' }).click();
