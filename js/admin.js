@@ -10,7 +10,7 @@
 
   const db = Psico.client({ auth: { storageKey: 'psico-admin' } });
   const BUCKET = 'nominados';
-  let tab = 'content', categories = [], nominees = [], settings;
+  let tab = 'content', categories = [], nominees = [], collaborators = [], teamError = null, settings;
   const openCats = new Set();
 
   const must = async (request) => {
@@ -49,6 +49,13 @@
     await start().catch((err) => notice(errorText(err), 'warn'));
   });
   $('logout').addEventListener('click', async () => { await db.auth.signOut({ scope: 'local' }); location.reload(); });
+  // Pestaña «Colaboradores» (se agrega desde aquí para no depender de admin.html).
+  const tabsBar = document.querySelector('.tabs');
+  if (tabsBar && !tabsBar.querySelector('[data-tab=team]')) {
+    const teamTab = h('button', { type: 'button', 'data-tab': 'team' }, 'Colaboradores');
+    const first = tabsBar.querySelector('[data-tab=content]');
+    if (first) first.after(teamTab); else tabsBar.append(teamTab);
+  }
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
     tab = b.dataset.tab; notice(''); render();
   }));
@@ -61,7 +68,9 @@
         must(db.from('categories').select('*').order('position').order('name')),
         must(db.from('nominees').select('*').order('position').order('name'))
       ]);
-      const view = await { content: contentView, voting: votingView, results: resultsView, access: accessView }[tab]();
+      const team = await db.from('collaborators').select('*').order('position').order('name');
+      teamError = team.error; collaborators = team.error ? [] : team.data;
+      const view = await { content: contentView, team: teamView, voting: votingView, results: resultsView, access: accessView }[tab]();
       $('view').replaceChildren(...view);
     } catch (e) { notice(errorText(e), 'warn'); }
   }
@@ -92,7 +101,9 @@
       table === 'nominees' && (thumbnail(item)
         ? h('img', { src: thumbnail(item), alt: '', class: 'mini' })
         : h('span', { class: 'mini placeholder', 'aria-hidden': 'true' }, 'Ψ')),
-      h('strong', {}, item.name, !item.active && h('em', {}, ' (oculto)')),
+      table === 'collaborators' && item.photo_url && h('img', { src: item.photo_url, alt: '', class: 'mini' }),
+      h('strong', {}, item.name, table === 'collaborators' && item.role && h('span', { class: 'muted' }, ' · ' + item.role),
+        !item.active && h('em', {}, ' (oculto)')),
       h('div', { class: 'row-actions' },
         btn('↑', 'Subir', () => move(table, list, index, -1), index === 0),
         btn('↓', 'Bajar', () => move(table, list, index, 1), index === list.length - 1),
@@ -113,17 +124,18 @@
   function remove(table, item) {
     const extra = table === 'categories' ? ' También se eliminarán sus nominados.' : '';
     if (!confirm(`¿Eliminar «${item.name}»?${extra}`)) return;
-    const images = (table === 'categories' ? nominees.filter((n) => n.category_id === item.id) : [item])
-      .map((n) => n.image_url).filter(Boolean);
+    const images = table === 'collaborators' ? []
+      : (table === 'categories' ? nominees.filter((n) => n.category_id === item.id) : [item]).map((n) => n.image_url).filter(Boolean);
     run(async () => {
       await must(db.from(table).delete().eq('id', item.id));
       await removeImages(images);
+      if (table === 'collaborators' && item.photo_url) await removeImages([item.photo_url], 'colaboradores');
     }, 'Eliminado.');
   }
 
-  const removeImages = async (urls) => {
-    const paths = urls.filter((u) => u.includes(`/object/public/${BUCKET}/`)).map((u) => u.split(`/${BUCKET}/`)[1]);
-    if (paths.length) await db.storage.from(BUCKET).remove(paths);
+  const removeImages = async (urls, bucket = BUCKET) => {
+    const paths = urls.filter((u) => u.includes(`/object/public/${bucket}/`)).map((u) => u.split(`/${bucket}/`)[1]);
+    if (paths.length) await db.storage.from(bucket).remove(paths);
   };
 
   // Reduce la imagen antes de subirla para ahorrar espacio y ancho de banda.
@@ -204,6 +216,67 @@
       }
       if (n?.image_url && n.image_url !== values.image_url) await removeImages([n.image_url]);
       openCats.add(categoryId);
+    });
+  }
+
+  // ---------- Colaboradores ----------
+  function teamView() {
+    if (teamError) return [h('p', { class: 'notice warn' }, 'Falta crear la tabla de colaboradores. Ejecuta el comando SQL de colaboradores en Supabase.')];
+    return [
+      h('button', { class: 'btn primary', type: 'button', onclick: () => editMember() }, '+ Añadir colaborador'),
+      collaborators.length
+        ? h('section', { class: 'panel' }, collaborators.map((m, i) => row(m, i, collaborators, 'collaborators', () => editMember(m))))
+        : h('p', { class: 'panel' }, 'Todavía no hay colaboradores.')
+    ];
+  }
+
+  // Los GIF y WebP se suben tal cual para no perder la animación; JPG y PNG se reducen.
+  async function uploadPhoto(file) {
+    let blob = file, ext = { 'image/gif': 'gif', 'image/webp': 'webp' }[file.type];
+    if (ext) {
+      if (file.size > 2 * 1024 * 1024) throw new Error('La imagen pesa más de 2 MB. Redúcela o usa un enlace.');
+    } else {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 700 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      blob = await new Promise((res) => canvas.toBlob(res, 'image/webp', 0.85));
+      ext = blob.type === 'image/webp' ? 'webp' : 'png';
+    }
+    const path = `${crypto.randomUUID()}.${ext}`;
+    await must(db.storage.from('colaboradores').upload(path, blob, { contentType: blob.type || file.type, cacheControl: '31536000' }));
+    return db.storage.from('colaboradores').getPublicUrl(path).data.publicUrl;
+  }
+
+  function editMember(m) {
+    openEditor(m ? 'Editar colaborador' : 'Nuevo colaborador', [
+      field('Nombre', 'name', m?.name, { required: true }),
+      field('Rol en el evento (opcional)', 'role', m?.role),
+      h('label', {}, 'Mensaje corto (opcional)', h('textarea', { name: 'description', maxlength: 300, rows: 2 }, m?.description || '')),
+      h('label', {}, 'Subir foto o GIF (opcional, máx. 2 MB)', h('input', { type: 'file', name: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' })),
+      field('o enlace de foto o GIF (https://)', 'photo_url', m?.photo_url, { type: 'url', maxlength: 500 }),
+      h('label', {}, 'Redes sociales: un enlace por línea, máx. 6 (https://…)',
+        h('textarea', { name: 'links', maxlength: 800, rows: 3, placeholder: 'https://instagram.com/usuario' }, m?.links || ''))
+    ], async (f) => {
+      const links = f.get('links').split('\n').map((l) => l.trim()).filter(Boolean);
+      if (links.length > 6) throw new Error('Máximo 6 enlaces de redes.');
+      if (links.some((l) => !/^https:\/\/\S+$/i.test(l))) throw new Error('Cada enlace debe empezar con https:// y no tener espacios.');
+      const values = {
+        name: f.get('name').trim(), role: f.get('role').trim(), description: f.get('description').trim(),
+        photo_url: f.get('photo_url').trim(), links: links.join('\n')
+      };
+      const file = f.get('file');
+      const uploaded = file && file.size ? await uploadPhoto(file) : null;
+      if (uploaded) values.photo_url = uploaded;
+      try {
+        await must(m ? db.from('collaborators').update(values).eq('id', m.id)
+          : db.from('collaborators').insert({ ...values, position: nextPosition(collaborators) }));
+      } catch (e) {
+        if (uploaded) await removeImages([uploaded], 'colaboradores');
+        throw e;
+      }
+      if (m?.photo_url && m.photo_url !== values.photo_url) await removeImages([m.photo_url], 'colaboradores');
     });
   }
 
