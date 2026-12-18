@@ -55,6 +55,7 @@
     choices = Object.fromEntries(Object.entries(choices).filter(([cid, nid]) =>
       categories.some((cat) => cat.id === cid && cat.nominees.some((x) => x.id === nid))));
 
+    loadTeam();   // sin esperar: no debe frenar la votación
     voterId = isGoogle() ? session?.user.id ?? null : deviceId();
     renderAccount();
     renderFaq();
@@ -112,6 +113,52 @@
     ];
     $('faq-list').replaceChildren(...qa.map(([q, a]) => h('details', { class: 'faq-item' }, h('summary', {}, q), h('p', {}, a))));
     $('faq').hidden = false;
+  }
+
+  // ---------- Colaboradores ----------
+  const NETWORKS = [
+    [/instagram\.com/, 'Instagram'], [/tiktok\.com/, 'TikTok'], [/youtube\.com|youtu\.be/, 'YouTube'],
+    [/(^|\.)x\.com|twitter\.com/, 'X'], [/facebook\.com|fb\.com/, 'Facebook'], [/linkedin\.com/, 'LinkedIn'],
+    [/twitch\.tv/, 'Twitch'], [/kick\.com/, 'Kick'], [/github\.com/, 'GitHub'], [/spotify\.com/, 'Spotify'],
+    [/discord\.(gg|com)/, 'Discord'], [/wa\.me|whatsapp\.com/, 'WhatsApp']
+  ];
+  function parseLinks(text) {
+    return String(text || '').split('\n').map((l) => l.trim()).filter((l) => /^https:\/\/\S+$/i.test(l)).map((url) => {
+      let host = '';
+      try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { return null; }
+      const known = NETWORKS.find(([re]) => re.test(host));
+      return { url, label: known ? known[1] : host };
+    }).filter(Boolean);
+  }
+
+  async function loadTeam() {
+    try {
+      const r = await db.from('collaborators').select('*').eq('active', true).order('position').order('name');
+      if (!r.error) renderTeam(r.data);
+    } catch { /* la sección se queda oculta */ }
+  }
+
+  function renderTeam(list) {
+    const section = $('team');
+    if (!section || !list.length) return;
+    $('team-grid').replaceChildren(...list.map(memberCard));
+    section.hidden = false;
+    if ($('team-link')) $('team-link').hidden = false;
+  }
+
+  function memberCard(m) {
+    const links = parseLinks(m.links);
+    return h('article', { class: 'member' },
+      m.photo_url && h('img', {
+        class: 'member-photo', src: m.photo_url, alt: `Foto de ${m.name}`, loading: 'lazy',
+        onerror: (e) => e.target.remove()   // si la foto no carga, queda solo el nombre
+      }),
+      h('h3', {}, m.name),
+      m.role && h('p', { class: 'member-role' }, m.role),
+      m.description && h('p', { class: 'member-text' }, m.description),
+      links.length > 0 && h('div', { class: 'member-links' }, links.map((l) => h('a', {
+        href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': `${l.label} de ${m.name}`
+      }, l.label))));
   }
 
   const allChosen = () => categories.length > 0 && categories.every((c) => choices[c.id]);
