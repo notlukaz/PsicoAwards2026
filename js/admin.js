@@ -184,12 +184,13 @@
       area('Descripción (opcional)', 'description', n?.description),
       h('label', {}, 'Subir imagen (opcional)', h('input', { type: 'file', name: 'file', accept: 'image/png,image/jpeg,image/webp' })),
       field('o enlace de imagen (https://)', 'image_url', n?.image_url, { type: 'url', maxlength: 500 }),
-      field('Enlace de YouTube (opcional)', 'youtube_url', n?.youtube_url, { type: 'url', maxlength: 300 })
+      field('Video principal: Google Drive, YouTube o .mp4 (opcional)', 'youtube_url', n?.youtube_url, { type: 'url', maxlength: 300 }),
+      field('Enlace alternativo, por ejemplo YouTube (opcional)', 'alt_url', n?.alt_url, { type: 'url', maxlength: 300 })
     ], async (f) => {
       const file = f.get('file');
       const values = {
         name: f.get('name').trim(), description: f.get('description').trim(),
-        image_url: f.get('image_url').trim(), youtube_url: f.get('youtube_url').trim()
+        image_url: f.get('image_url').trim(), youtube_url: f.get('youtube_url').trim(), alt_url: f.get('alt_url').trim()
       };
       const uploaded = file && file.size ? await upload(file) : null;
       if (uploaded) values.image_url = uploaded;
