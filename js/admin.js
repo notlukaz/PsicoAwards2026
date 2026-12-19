@@ -315,10 +315,25 @@
   async function resultsView() {
     if (settings.is_open) return [h('p', { class: 'panel' }, 'Los resultados se muestran solo después de cerrar la votación.')];
     const rows = await must(db.rpc('admin_results'));
+    const published = settings.results_public === true;
+    const publishPanel = settings.results_public === undefined
+      ? h('p', { class: 'notice warn' }, 'Falta ejecutar el SQL «resultados.sql» en Supabase para poder publicar los resultados.')
+      : h('section', { class: 'panel' },
+        h('h2', {}, published ? '🌐 Resultados publicados' : '🔒 Resultados ocultos al público'),
+        h('p', { class: 'muted' }, published
+          ? 'Cualquier persona que entre a la página ve los ganadores y los votos de cada nominado.'
+          : 'Solo tú ves los resultados. Cuando quieras anunciarlos, publícalos: la página dejará de mostrar la votación y mostrará los ganadores.'),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => {
+          const msg = published ? '¿Ocultar los resultados de la página?'
+            : '¿Publicar los resultados? Cualquier persona podrá verlos en la página.';
+          if (confirm(msg)) run(() => must(db.from('settings').update({ results_public: !published }).eq('id', 1)),
+            published ? 'Resultados ocultos.' : 'Resultados publicados.');
+        } }, published ? 'Ocultar resultados' : 'Publicar resultados'));
     const groups = new Map();
     rows.forEach((r) => groups.set(r.category_id, [...(groups.get(r.category_id) || []), r]));
     const total = rows[0]?.total_ballots ?? 0;
     return [
+      publishPanel,
       h('div', { class: 'actions start' },
         h('button', { class: 'btn primary', type: 'button', onclick: () => exportCsv(rows), disabled: !rows.length }, 'Exportar CSV')),
       h('p', {}, `Votaciones enviadas: ${total}`),
