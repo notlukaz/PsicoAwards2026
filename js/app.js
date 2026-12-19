@@ -61,6 +61,8 @@
     renderFaq();
     $('loading').hidden = true;
 
+    if (status.results_public) return showResults();
+
     if (voterId) {
       const v = await db.rpc('voter_state', { p_device: device() });
       if (v.error) {
@@ -159,6 +161,72 @@
       links.length > 0 && h('div', { class: 'member-links' }, links.map((l) => h('a', {
         href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': `${l.label} de ${m.name}`
       }, l.label))));
+  }
+
+  // ---------- Resultados (solo si la administración los publicó con la votación cerrada) ----------
+  async function showResults() {
+    const r = await db.rpc('public_results');
+    if (r.error) throw r.error;
+    const rows = r.data || [];
+    if (!rows.length) { $('loading').hidden = true; notice('Los resultados todavía no están disponibles.', 'info'); return; }
+
+    // Agrupa por categoría, en el orden recibido.
+    const groups = new Map();
+    rows.forEach((x) => groups.set(x.category_id, [...(groups.get(x.category_id) || []), x]));
+    const cats = [...groups.values()].map((list) => {
+      const total = list.reduce((a, x) => a + Number(x.votes), 0);
+      const max = Math.max(...list.map((x) => Number(x.votes)));
+      const pct = (x) => (total ? Math.round(100 * Number(x.votes) / total) : 0);
+      return { name: list[0].category, list, total, max, pct, winners: max > 0 ? list.filter((x) => Number(x.votes) === max) : [] };
+    });
+    const ballots = Number(rows[0].total_ballots);
+    const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
+
+    $('loading').hidden = true; notice('');
+    $('account').replaceChildren(); $('faq').hidden = true;
+    $('ballot').hidden = true; $('progress').hidden = true; $('done').hidden = true;
+    const nav = document.querySelector('.top nav a[href="#main"]');
+    if (nav) nav.textContent = 'Resultados';
+    const lead = document.querySelector('.hero p:not(.eyebrow)');
+    if (lead) lead.textContent = 'Estos son los resultados de la votación. ¡Gracias por participar!';
+
+    const SHOWN = 5;   // filas visibles antes de «Ver más»
+    const catCard = (c) => {
+      // Puesto: los empatados comparten número (1, 1, 3…).
+      const rank = (x) => 1 + c.list.filter((y) => Number(y.votes) > Number(x.votes)).length;
+      const rowEl = (x, i) => {
+        const win = c.winners.includes(x);
+        const src = thumbnail(x);
+        const img = src ? h('img', { class: 'res-img', src, alt: '', loading: 'lazy' }) : null;
+        if (img) img.addEventListener('error', () => img.remove());
+        return h('li', { class: 'res-row' + (win ? ' win' : ''), hidden: i >= SHOWN },
+          h('span', { class: 'res-rank', 'aria-label': `Puesto ${rank(x)}` }, String(rank(x))),
+          img,
+          h('span', { class: 'res-name' }, x.nominee, win && h('span', { class: 'res-trophy', title: c.winners.length > 1 ? 'Empate' : 'Ganador' }, '🏆')),
+          h('span', { class: 'res-score' }, h('strong', {}, String(Number(x.votes))),
+            h('small', {}, `${Number(x.votes) === 1 ? 'voto' : 'votos'} · ${c.pct(x)}%`)));
+      };
+      const rows = c.list.map(rowEl);
+      const extra = c.list.length - SHOWN;
+      const more = extra > 0 && h('button', { type: 'button', class: 'btn ghost small more', 'aria-expanded': 'false', onclick: (e) => {
+        const open = e.currentTarget.getAttribute('aria-expanded') !== 'true';
+        rows.slice(SHOWN).forEach((li) => { li.hidden = !open; });
+        e.currentTarget.setAttribute('aria-expanded', String(open));
+        e.currentTarget.textContent = open ? 'Ver menos' : `Ver ${extra} más`;
+      } }, `Ver ${extra} más`);
+      return h('article', { class: 'res-card' },
+        h('header', {},
+          h('p', { class: 'res-label' }, 'Categoría'),
+          h('h3', {}, c.name),
+          h('p', { class: 'muted res-sub' }, c.total === 0 ? 'Sin votos' : c.winners.length > 1 ? `Empate · ${plural(c.total, 'voto', 'votos')} en total` : `${plural(c.total, 'voto', 'votos')} en total`)),
+        h('ol', { class: 'res-list' }, rows),
+        more);
+    };
+
+    $('results').replaceChildren(
+      h('p', { class: 'center muted res-count' }, `Votaciones enviadas: ${ballots}`),
+      h('div', { class: 'res-grid' }, cats.map(catCard)));
+    $('results').hidden = false;
   }
 
   const allChosen = () => categories.length > 0 && categories.every((c) => choices[c.id]);
